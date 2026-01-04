@@ -81,3 +81,53 @@ ${userInput}
 
   return fullResponse;
 };
+
+export const translateTextStream = async (
+  text: string,
+  onChunk: (text: string) => void
+): Promise<string> => {
+  const openai = getClient();
+  
+  const systemPrompt = `
+ROLE: Academic Translator (CS Domain).
+TASK: Translate the input text between English and Simplified Chinese.
+RULES:
+1. If input is mostly English -> Translate to Chinese.
+2. If input is mostly Chinese -> Translate to English.
+3. PRESERVE STRICTLY:
+   - Markdown formatting (headers, bold, lists).
+   - LaTeX Math: $...$ and $$...$$.
+   - Citation Keys: [...].
+   - Code Blocks.
+4. Tone: Formal, academic, precise.
+5. NO conversational text. Output ONLY the translation.
+`;
+
+  let fullResponse = "";
+
+  try {
+    const stream = await openai.chat.completions.create({
+      model: MODEL_NAME,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: text }
+      ],
+      stream: true,
+      temperature: 0.3, // Lower temperature for faithful translation
+      max_tokens: 8192,
+    });
+
+    for await (const chunk of stream) {
+      const content = chunk.choices[0]?.delta?.content || "";
+      if (content) {
+        fullResponse += content;
+        onChunk(content);
+      }
+    }
+  } catch (error) {
+    console.error("Error translating text:", error);
+    throw error;
+  }
+
+  return fullResponse;
+};

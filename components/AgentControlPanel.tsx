@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Sparkles, PlusCircle, Eraser, ChevronDown, LayoutTemplate, PenTool, ArrowRightFromLine } from 'lucide-react';
+import { Play, Sparkles, PlusCircle, Eraser, ChevronDown, LayoutTemplate, PenTool, ArrowRightFromLine, Languages } from 'lucide-react';
 import { WritingStage, PaperSection } from '../types';
 import { STAGE_DESCRIPTIONS, STAGE_INPUT_PLACEHOLDERS } from '../constants';
 import MarkdownRenderer from './MarkdownRenderer';
@@ -11,6 +11,7 @@ interface AgentControlPanelProps {
   lastResult: string;
   onAppendToSection: (content: string, sectionId: string) => void;
   onSetStructure: (structureList: string, sectionId: string) => void;
+  onTranslate: () => void;
   sections: PaperSection[];
 }
 
@@ -21,6 +22,7 @@ const AgentControlPanel: React.FC<AgentControlPanelProps> = ({
   lastResult,
   onAppendToSection,
   onSetStructure,
+  onTranslate,
   sections
 }) => {
   const [input, setInput] = useState('');
@@ -40,6 +42,11 @@ const AgentControlPanel: React.FC<AgentControlPanelProps> = ({
     // Validate existence
     if (sections.find(s => s.id === defaultId)) {
         setSelectedTargetId(defaultId);
+    }
+
+    // Force content mode if in Innovation stage (no structure generation needed)
+    if (stage === WritingStage.Innovation) {
+        setMode('content');
     }
     
     textareaRef.current?.focus();
@@ -74,17 +81,19 @@ const AgentControlPanel: React.FC<AgentControlPanelProps> = ({
         
         {/* Mode Selector */}
         <div className="bg-white p-1 rounded-lg border border-slate-200 flex shadow-sm">
-            <button
-                onClick={() => setMode('structure')}
-                className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium rounded-md transition-all ${
-                    mode === 'structure' 
-                    ? 'bg-sky-100 text-sky-700 shadow-sm' 
-                    : 'text-slate-500 hover:bg-slate-50'
-                }`}
-            >
-                <LayoutTemplate size={16} />
-                Generate Structure
-            </button>
+            {stage !== WritingStage.Innovation && (
+                <button
+                    onClick={() => setMode('structure')}
+                    className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium rounded-md transition-all ${
+                        mode === 'structure' 
+                        ? 'bg-sky-100 text-sky-700 shadow-sm' 
+                        : 'text-slate-500 hover:bg-slate-50'
+                    }`}
+                >
+                    <LayoutTemplate size={16} />
+                    Generate Structure
+                </button>
+            )}
             <button
                 onClick={() => setMode('content')}
                 className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium rounded-md transition-all ${
@@ -215,13 +224,23 @@ const AgentControlPanel: React.FC<AgentControlPanelProps> = ({
                                     <span>Apply Structure</span>
                                 </button>
                             ) : (
-                                <button
-                                    onClick={() => onAppendToSection(lastResult, selectedTargetId)}
-                                    className="flex items-center gap-2 px-4 py-2 bg-white border border-sky-200 text-sky-700 hover:bg-sky-50 hover:border-sky-300 rounded-lg text-sm font-medium transition-all shadow-sm"
-                                >
-                                    <PlusCircle size={16} />
-                                    <span>Append</span>
-                                </button>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={onTranslate}
+                                        className="flex items-center gap-2 px-3 py-2 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-sky-600 rounded-lg text-sm font-medium transition-all shadow-sm"
+                                        title="Translate (EN <-> CN)"
+                                    >
+                                        <Languages size={16} />
+                                        <span>Translate</span>
+                                    </button>
+                                    <button
+                                        onClick={() => onAppendToSection(lastResult, selectedTargetId)}
+                                        className="flex items-center gap-2 px-4 py-2 bg-white border border-sky-200 text-sky-700 hover:bg-sky-50 hover:border-sky-300 rounded-lg text-sm font-medium transition-all shadow-sm"
+                                    >
+                                        <PlusCircle size={16} />
+                                        <span>Append</span>
+                                    </button>
+                                </div>
                             )}
                         </div>
                     )}

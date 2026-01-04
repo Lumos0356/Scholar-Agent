@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import Sidebar from './components/Sidebar';
 import AgentControlPanel from './components/AgentControlPanel';
 import PaperEditor from './components/PaperEditor';
-import { generateStageContentStream } from './services/geminiService';
+import { generateStageContentStream, translateTextStream } from './services/geminiService';
 import { WritingStage, PaperSection } from './types';
 
 const INITIAL_SECTIONS: PaperSection[] = [
@@ -48,6 +48,29 @@ const App: React.FC = () => {
     } catch (error) {
       console.error("Agent execution failed:", error);
       setLastAgentResult("**Error:** Failed to generate content. Please try again.");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleTranslate = async () => {
+    if (!lastAgentResult || isGenerating) return;
+    
+    const originalText = lastAgentResult;
+    setIsGenerating(true);
+    setLastAgentResult(""); // Clear to show streaming translation
+    
+    try {
+      await translateTextStream(
+        originalText,
+        (chunk) => {
+          setLastAgentResult(prev => prev + chunk);
+        }
+      );
+    } catch (error) {
+      console.error("Translation failed:", error);
+      setLastAgentResult(originalText); // Revert to original on error
+      // Optionally append an error message
     } finally {
       setIsGenerating(false);
     }
@@ -117,6 +140,7 @@ const App: React.FC = () => {
              lastResult={lastAgentResult}
              onAppendToSection={handleAppendToSection}
              onSetStructure={handleSetStructure}
+             onTranslate={handleTranslate}
              sections={sections}
            />
         </div>
