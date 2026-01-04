@@ -1,16 +1,19 @@
-import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
+import OpenAI from "openai";
 import { MODEL_NAME, GLOBAL_SYSTEM_INSTRUCTION, AGENT_PERSONAS, STRUCTURE_INSTRUCTION } from "../constants";
 import { WritingStage } from "../types";
 
-let client: GoogleGenAI | null = null;
+let client: OpenAI | null = null;
 
-const getClient = (): GoogleGenAI => {
+const getClient = (): OpenAI => {
   if (!client) {
-    const apiKey = process.env.API_KEY;
-    if (!apiKey) {
-      throw new Error("API_KEY environment variable is missing.");
-    }
-    client = new GoogleGenAI({ apiKey });
+    // Priority: Process env > Hardcoded fallback (as requested by user)
+    const apiKey = process.env.API_KEY || "sk-Jj10LfyRU4O67oVuCjbB8OufZmKPn3BRvoldNJLD70iibHfh";
+    
+    client = new OpenAI({
+      apiKey: apiKey,
+      baseURL: "https://yinli.one/v1",
+      dangerouslyAllowBrowser: true // Required for client-side usage
+    });
   }
   return client;
 };
@@ -22,25 +25,17 @@ export const generateStageContentStream = async (
   currentDraft: string,
   onChunk: (text: string) => void
 ): Promise<string> => {
-  const ai = getClient();
+  const openai = getClient();
   
   // Choose instruction based on mode
   const specificInstruction = mode === 'structure' 
     ? STRUCTURE_INSTRUCTION 
     : AGENT_PERSONAS[stage];
-  
-  const fullPrompt = `
+
+  const systemPrompt = `
 ${GLOBAL_SYSTEM_INSTRUCTION}
 
 ${specificInstruction}
-
-=== CURRENT PAPER DRAFT (CONTEXT) ===
-${currentDraft || "(No draft content yet)"}
-=====================================
-
-=== USER INPUT FOR THIS STAGE ===
-${userInput}
-=================================
 
 INSTRUCTIONS:
 ${mode === 'structure' 
@@ -48,20 +43,32 @@ ${mode === 'structure'
   : "Refer to the Current Paper Draft to ensure consistency. Output valid Markdown/LaTeX."}
 `;
 
+  const userPrompt = `
+=== CURRENT PAPER DRAFT (CONTEXT) ===
+${currentDraft || "(No draft content yet)"}
+=====================================
+
+=== USER INPUT FOR THIS STAGE ===
+${userInput}
+=================================
+`;
+  
   let fullResponse = "";
   
   try {
-    const resultStream = await ai.models.generateContentStream({
+    const stream = await openai.chat.completions.create({
       model: MODEL_NAME,
-      contents: fullPrompt, 
-      config: {
-        maxOutputTokens: 8192,
-        temperature: mode === 'structure' ? 0.3 : 0.5, // Lower temp for structure
-      }
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt }
+      ],
+      stream: true,
+      temperature: mode === 'structure' ? 0.3 : 0.5,
+      max_tokens: 8192,
     });
     
-    for await (const chunk of resultStream) {
-      const text = chunk.text;
+    for await (const chunk of stream) {
+      const text = chunk.choices[0]?.delta?.content || "";
       if (text) {
         fullResponse += text;
         onChunk(text);

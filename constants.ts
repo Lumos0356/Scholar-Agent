@@ -1,6 +1,6 @@
 import { WritingStage } from "./types";
 
-export const MODEL_NAME = "gemini-3-pro-preview";
+export const MODEL_NAME = "gemini-2.5-flash";
 
 export const GLOBAL_SYSTEM_INSTRUCTION = `You are an autonomous research-paper writing agent specialized in computer science.
 Your goal is to DESIGN a rigorous paper blueprint.
