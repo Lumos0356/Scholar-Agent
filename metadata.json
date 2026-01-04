@@ -1,0 +1,5 @@
+{
+  "name": "CS Scholar Agent",
+  "description": "An advanced AI agent specialized in assisting with Computer Science academic paper writing, specifically for LaTeX drafting, research structuring, and technical refinement.",
+  "requestFramePermissions": []
+}
